@@ -1,10 +1,15 @@
 from decimal import Decimal
-from flask import Flask, jsonify
+from flask import Flask, jsonify, render_template
 from sqlalchemy import text
 from db import engine
 from train_model import train_and_save
 
 app = Flask(__name__)
+
+
+@app.get("/")
+def index():
+    return render_template("index.html")
 
 
 @app.get("/api/predictions")

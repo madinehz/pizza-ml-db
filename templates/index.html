@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pizza Sales Forecast</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f5f5f4; color: #1c1917; margin: 0; padding: 32px; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    h1 { margin: 0 0 4px; }
+    .subtitle { color: #78716c; margin: 0 0 24px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .label { font-size: 13px; color: #78716c; }
+    .value { font-size: 26px; font-weight: 600; margin-top: 4px; }
+    .panel { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    button { background: #c2410c; color: white; border: none; border-radius: 8px; padding: 10px 18px; font-size: 15px; cursor: pointer; margin-bottom: 24px; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Pizza Sales Forecast</h1>
+    <p class="subtitle">Daily pizzas sold: actual vs. Random Forest prediction (data read from PostgreSQL)</p>
+
+    <button id="trainBtn">Retrain model</button>
+
+    <div class="cards">
+      <div class="card"><div class="label">MAE</div><div class="value" id="mae">-</div></div>
+      <div class="card"><div class="label">RMSE</div><div class="value" id="rmse">-</div></div>
+      <div class="card"><div class="label">R²</div><div class="value" id="r2">-</div></div>
+      <div class="card"><div class="label">Error rate (MAPE)</div><div class="value" id="mape">-</div></div>
+      <div class="card"><div class="label">Baseline MAE</div><div class="value" id="baseline">-</div></div>
+    </div>
+
+    <div class="panel"><canvas id="chart"></canvas></div>
+  </div>
+
+  <script>
+    let chart;
+
+    async function loadMetrics() {
+      const res = await fetch("/api/metrics");
+      const m = await res.json();
+      document.getElementById("mae").textContent = m.mae;
+      document.getElementById("rmse").textContent = m.rmse;
+      document.getElementById("r2").textContent = m.r2;
+      document.getElementById("mape").textContent = m.mape + "%";
+      document.getElementById("baseline").textContent = m.baseline_mae;
+    }
+
+    async function loadChart() {
+      const res = await fetch("/api/predictions");
+      const data = await res.json();
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById("chart"), {
+        type: "line",
+        data: {
+          labels: data.map(d => d.date),
+          datasets: [
+            { label: "Actual", data: data.map(d => d.actual), borderColor: "#1c1917", pointRadius: 2, tension: 0.3 },
+            { label: "Predicted", data: data.map(d => d.predicted), borderColor: "#c2410c", borderDash: [6, 4], pointRadius: 2, tension: 0.3 }
+          ]
+        },
+        options: { responsive: true, interaction: { mode: "index", intersect: false } }
+      });
+    }
+
+    document.getElementById("trainBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("trainBtn");
+      btn.disabled = true;
+      btn.textContent = "Training...";
+      await fetch("/api/train", { method: "POST" });
+      await loadMetrics();
+      await loadChart();
+      btn.disabled = false;
+      btn.textContent = "Retrain model";
+    });
+
+    loadMetrics();
+    loadChart();
+  </script>
+</body>
+</html>
